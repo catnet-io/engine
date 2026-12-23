@@ -279,13 +279,14 @@ func (p *countingProvider) Fingerprint(context.Context, string, string, int, []i
 }
 
 func TestSlowCallbackDoesNotStallWorkers(t *testing.T) {
-	ips := make([]string, 50)
+	const hosts = 50
+	ips := make([]string, hosts)
 	for i := range ips {
 		ips[i] = "127.0.0.1"
 	}
 
 	provider := &countingProvider{done: make(chan struct{})}
-	provider.remaining.Store(int32(len(ips)))
+	provider.remaining.Store(hosts)
 
 	cfg := DefaultConfig()
 	cfg.MaxThreads = 16
