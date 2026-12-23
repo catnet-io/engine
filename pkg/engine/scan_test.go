@@ -324,13 +324,17 @@ func TestNoGoroutineLeakOnPrematureCancel(t *testing.T) {
 		}
 	})
 
-	// Allow goroutines to settle
-	time.Sleep(100 * time.Millisecond)
-	runtime.GC()
+	// Windows system calls that are already running cannot be cancelled and end
+	// at their own timeout, so give goroutines time to end. A leak never ends.
+	const tolerance = 2 // test harness goroutines
+	deadline := time.Now().Add(5 * time.Second)
+	for runtime.NumGoroutine()-before > tolerance && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
 
-	after := runtime.NumGoroutine()
-	leak := after - before
-	if leak > 2 { // tolerance for test harness goroutines
-		t.Errorf("goroutine leak detected: %d goroutines created and not cleaned up", leak)
+	if leak := runtime.NumGoroutine() - before; leak > tolerance {
+		stacks := make([]byte, 1<<16)
+		stacks = stacks[:runtime.Stack(stacks, true)]
+		t.Errorf("goroutine leak detected: %d goroutines created and not cleaned up\n%s", leak, stacks)
 	}
 }
