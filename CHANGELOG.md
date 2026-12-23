@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Engine**: `StartScan` no longer sets its own time limit. Use a context with a deadline to limit a scan ([#174](https://github.com/catnet-io/engine/issues/174)).
 - **Discovery**: `Ping` uses an unprivileged ICMP socket on Linux, macOS and BSD, and runs the `ping` program only when the system does not allow it.
+- CI: jobs run with the minimum token permissions, tools are pinned to exact versions, and unformatted code or a drop below the minimum test coverage fails the build.
+- Releases: a tag is refused when it is not SemVer, is not on `main`, or has no changelog section.
+- CI: pull requests report Go API changes since the last release, and CodeQL analyzes the code.
 
 ### Fixed
 - **Engine**: hosts that ignore ping are no longer reported as dead ([#168](https://github.com/catnet-io/engine/issues/168)).
@@ -25,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Exporter**: XML exports include open ports ([#172](https://github.com/catnet-io/engine/issues/172)).
 - **Discovery**: MAC addresses that macOS prints without leading zeros are no longer dropped ([#173](https://github.com/catnet-io/engine/issues/173)).
 - **Discovery**: a reverse DNS query takes at most 2 seconds.
+
+### Removed
+- CI: the weekly job that deleted branches by name, which also deleted the branches of open pull requests.
 
 ## [0.7.0] - 2026-07-30
 

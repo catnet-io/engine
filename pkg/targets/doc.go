@@ -8,4 +8,3 @@
 // - ParseRange: Parses and converts a target string (including "auto") into a list of IPs.
 // - DetectLocalRange: Detects active non-loopback local network interface subnets and returns their IPs.
 package targets
-
