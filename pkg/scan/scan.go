@@ -40,12 +40,11 @@ func (e *Engine) ScanStream(ctx context.Context, ips []string, cfg profile.ScanP
 	}()
 
 	scanCfg := engine.ScanConfig{
-		DefaultPorts: cfg.DefaultPorts,
-		MaxThreads:   cfg.Concurrency,
+		DefaultPorts:  cfg.DefaultPorts,
+		MaxThreads:    cfg.Concurrency,
 		PingTimeoutMs: cfg.TimeoutMs,
 		PortTimeoutMs: cfg.TimeoutMs,
 	}
-	scanCfg.Sanitize()
 
 	onEvent := func(se engine.ScanEvent) {
 		var ev events.Event
@@ -72,9 +71,14 @@ func (e *Engine) ScanStream(ctx context.Context, ips []string, cfg profile.ScanP
 				Type: events.ScanProgress,
 				Data: events.ProgressData{Ratio: se.Progress},
 			}
+		case engine.EventWarning:
+			ev = events.Event{
+				Type: events.ScanWarning,
+				Data: events.WarningData{Message: se.Message},
+			}
 		case engine.EventLifecycleComplete:
 			ev = events.Event{Type: events.ScanCompleted}
-		case engine.EventLifecycleCancel:
+		default:
 			return
 		}
 		select {

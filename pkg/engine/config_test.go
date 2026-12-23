@@ -29,7 +29,33 @@ func TestConfigSanitize(t *testing.T) {
 				PingTimeoutMs: 0,
 			},
 			expected: ScanConfig{
-				MaxThreads:    16,
+				MaxThreads:    256,
+				PortTimeoutMs: 500,
+				PingTimeoutMs: 1000,
+			},
+		},
+		{
+			name: "Threads at the limit are kept",
+			input: ScanConfig{
+				MaxThreads:    256,
+				PortTimeoutMs: 500,
+				PingTimeoutMs: 1000,
+			},
+			expected: ScanConfig{
+				MaxThreads:    256,
+				PortTimeoutMs: 500,
+				PingTimeoutMs: 1000,
+			},
+		},
+		{
+			name: "Threads just above the limit use the limit",
+			input: ScanConfig{
+				MaxThreads:    257,
+				PortTimeoutMs: 500,
+				PingTimeoutMs: 1000,
+			},
+			expected: ScanConfig{
+				MaxThreads:    256,
 				PortTimeoutMs: 500,
 				PingTimeoutMs: 1000,
 			},
