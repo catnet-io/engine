@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new commit in a pull request replaces the run of the previous one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build · test · vet
@@ -50,8 +55,10 @@ jobs:
           fi
           echo "✓ No local replace directives"
 
-      - name: Test release tag check
-        run: ./scripts/verify-release-tag_test.sh
+      - name: Test release checks
+        run: |
+          ./scripts/verify-release-tag_test.sh
+          ./scripts/verify-release-api_test.sh
 
       - name: Check formatting
         run: |
@@ -85,11 +92,19 @@ jobs:
 
   platforms:
     name: Test (${{ matrix.os }})
+    # macOS machines are scarce, and GitHub cancels a job that waits too long for
+    # one. So do not repeat these tests on main or in the pull request from develop
+    # to main: the push to develop has already tested the same commit.
+    if: >-
+      github.ref != 'refs/heads/main' &&
+      !(github.base_ref == 'main' && github.head_ref == 'develop' &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # macos-latest (arm64) often has no free runner, and GitHub cancels the job.
+        os: [windows-latest, macos-15-intel]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,7 +144,8 @@ jobs:
             exit 1
           fi
           PLATFORMS="${{ needs.platforms.result }}"
-          if [ "$PLATFORMS" != "success" ]; then
+          # Skipped only by the condition of that job, because it needs no other job.
+          if [ "$PLATFORMS" != "success" ] && [ "$PLATFORMS" != "skipped" ]; then
             echo "ERROR: job 'platforms' finished as '$PLATFORMS'"
             exit 1
           fi

@@ -265,34 +265,50 @@ func TestTimeoutReturnsPartialReport(t *testing.T) {
 	}
 }
 
+// countingProvider closes done when it has seen the given number of hosts.
+type countingProvider struct {
+	remaining atomic.Int32
+	done      chan struct{}
+}
+
+func (p *countingProvider) Fingerprint(context.Context, string, string, int, []int, int) FingerprintData {
+	if p.remaining.Add(-1) == 0 {
+		close(p.done)
+	}
+	return FingerprintData{}
+}
+
 func TestSlowCallbackDoesNotStallWorkers(t *testing.T) {
-	ips := make([]string, 50)
+	const hosts = 50
+	ips := make([]string, hosts)
 	for i := range ips {
 		ips[i] = "127.0.0.1"
 	}
 
+	provider := &countingProvider{done: make(chan struct{})}
+	provider.remaining.Store(hosts)
+
 	cfg := DefaultConfig()
 	cfg.MaxThreads = 16
-	cfg.PingTimeoutMs = 50
-	cfg.PortTimeoutMs = 50
 	cfg.DefaultPorts = []int{}
+	cfg.FingerprintProvider = provider
 
-	callbackDelay := 20 * time.Millisecond
-	start := time.Now()
-
-	report, _ := StartScan(context.Background(), ips, cfg, func(ev ScanEvent) {
-		if ev.Type == EventResult {
-			time.Sleep(callbackDelay) // simulate slow UI render
-		}
+	// The first callback returns only after the workers finish every host, which
+	// is impossible if they wait for callbacks.
+	stalled := false
+	var once sync.Once
+	_, _ = StartScan(context.Background(), ips, cfg, func(ScanEvent) {
+		once.Do(func() {
+			select {
+			case <-provider.done:
+			case <-time.After(20 * time.Second):
+				stalled = true
+			}
+		})
 	})
 
-	elapsed := report.EndTime.Sub(start)
-
-	// With async dispatch, scan should complete significantly faster
-	// than 50 hosts × 20ms callback delay = 1000ms if workers were stalled sequentially.
-	maxAllowed := 800 * time.Millisecond
-	if elapsed > maxAllowed {
-		t.Errorf("slow callback stalled workers: elapsed %v > %v", elapsed, maxAllowed)
+	if stalled {
+		t.Error("workers stopped while a callback was running")
 	}
 }
 

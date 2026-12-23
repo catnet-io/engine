@@ -1,15 +1,14 @@
 package discovery
 
 import (
-	"encoding/binary"
-	"net"
+	"net/netip"
 	"syscall"
 	"unsafe"
 )
 
 var (
-	getBestInterface = iphlpapi.NewProc("GetBestInterface")
-	getIPNetEntry2   = iphlpapi.NewProc("GetIpNetEntry2")
+	getIPNetTable2 = iphlpapi.NewProc("GetIpNetTable2")
+	freeMibTable   = iphlpapi.NewProc("FreeMibTable")
 )
 
 // Values of NL_NEIGHBOR_STATE.
@@ -35,29 +34,42 @@ type ipNetRow2 struct {
 	reachabilityTime uint32
 }
 
-// osNeighborStatus reads the neighbour cache. Unlike SendARP, it does not block.
-func osNeighborStatus(ip string) neighborStatus {
-	dst := net.ParseIP(ip).To4()
-	if dst == nil {
-		return neighborUnknown
-	}
-	row := ipNetRow2{family: syscall.AF_INET}
-	copy(row.addr[:], dst)
+// ipNetTable2 mirrors MIB_IPNET_TABLE2. The real array has numEntries rows.
+type ipNetTable2 struct {
+	numEntries uint32
+	_          uint32 // the rows are aligned to 8 bytes, on 32-bit systems too
+	rows       [1]ipNetRow2
+}
 
-	// Security: both calls receive a pointer to row, whose layout matches the
-	// structure that Windows expects (checked by TestIPNetRow2Layout). The
-	// pointers are only used during the calls.
-	ret, _, _ := getBestInterface.Call(
-		uintptr(binary.LittleEndian.Uint32(dst)), // network byte order in memory
-		uintptr(unsafe.Pointer(&row.interfaceIndex)),
-	)
-	if ret != 0 {
-		return neighborUnknown
+// osNeighbors reads the neighbour cache. Unlike SendARP, it does not block.
+func osNeighbors() []neighborEntry {
+	// Security: Windows allocates the table and stores its address in table. The
+	// layouts match the structures of Windows (checked by TestIPNetTable2Layout),
+	// only numEntries rows are read, and the rows are copied before the release.
+	var table *ipNetTable2
+	ret, _, _ := getIPNetTable2.Call(syscall.AF_INET, uintptr(unsafe.Pointer(&table)))
+	if ret != 0 || table == nil {
+		return nil
 	}
-	if ret, _, _ := getIPNetEntry2.Call(uintptr(unsafe.Pointer(&row))); ret != 0 {
-		return neighborUnknown
+	defer freeMibTable.Call(uintptr(unsafe.Pointer(table)))
+
+	rows := unsafe.Slice(&table.rows[0], table.numEntries)
+	entries := make([]neighborEntry, 0, len(rows))
+	for i := range rows {
+		row := &rows[i]
+		macLen := min(row.physicalAddrLen, uint32(len(row.physicalAddr)))
+		entries = append(entries, neighborEntry{
+			ip:     netip.AddrFrom4(row.addr),
+			iface:  row.interfaceIndex,
+			mac:    string(row.physicalAddr[:macLen]),
+			status: statusOfState(row.state),
+		})
 	}
-	switch row.state {
+	return entries
+}
+
+func statusOfState(state uint32) neighborStatus {
+	switch state {
 	case nlnsReachable:
 		return neighborReachable
 	case nlnsStale, nlnsDelay, nlnsProbe:
