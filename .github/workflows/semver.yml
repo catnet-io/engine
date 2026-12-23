@@ -31,8 +31,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           # Informative: incompatible changes are allowed before 1.0 in a minor release.
-          go run "$GORELEASE" | tee report.txt || true
-          { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # The report stays outside the checkout: gorelease refuses a modified tree.
+          set -o pipefail
+          go run "$GORELEASE" | tee "$RUNNER_TEMP/report.txt"
+          { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify release tag
         if: github.event_name == 'push'
