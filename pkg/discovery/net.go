@@ -27,13 +27,37 @@ func ReverseDNS(ctx context.Context, ip string) string {
 	if err := netutil.ValidateIPv4(ip); err != nil {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, reverseDNSTimeout)
+	return reverseDNS(ctx, ip, reverseDNSTimeout, net.DefaultResolver.LookupAddr)
+}
+
+// reverseDNS does not rely on lookup to respect the context, because the
+// system call behind it on Windows cannot be interrupted.
+func reverseDNS(
+	ctx context.Context, ip string, timeout time.Duration,
+	lookup func(context.Context, string) ([]string, error),
+) string {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	names, err := net.DefaultResolver.LookupAddr(ctx, ip)
-	if err == nil && len(names) > 0 {
-		return strings.TrimSuffix(names[0], ".")
+	if ctx.Err() != nil {
+		return ""
 	}
-	return ""
+
+	found := make(chan string, 1)
+	go func() {
+		names, err := lookup(ctx, ip)
+		if err != nil || len(names) == 0 {
+			found <- ""
+			return
+		}
+		found <- strings.TrimSuffix(names[0], ".")
+	}()
+
+	select {
+	case <-ctx.Done():
+		return ""
+	case name := <-found:
+		return name
+	}
 }
 
 // GetMAC attempts to obtain the MAC address of the target machine.
