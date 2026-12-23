@@ -1,6 +1,7 @@
 package discovery
 
 import (
+	"encoding/binary"
 	"net"
 	"syscall"
 	"unsafe"
@@ -43,9 +44,11 @@ func osNeighborStatus(ip string) neighborStatus {
 	row := ipNetRow2{family: syscall.AF_INET}
 	copy(row.addr[:], dst)
 
-	// The address is passed as it is stored in memory, in network byte order.
+	// Security: both calls receive a pointer to row, whose layout matches the
+	// structure that Windows expects (checked by TestIPNetRow2Layout). The
+	// pointers are only used during the calls.
 	ret, _, _ := getBestInterface.Call(
-		uintptr(*(*uint32)(unsafe.Pointer(&row.addr[0]))),
+		uintptr(binary.LittleEndian.Uint32(dst)), // network byte order in memory
 		uintptr(unsafe.Pointer(&row.interfaceIndex)),
 	)
 	if ret != 0 {

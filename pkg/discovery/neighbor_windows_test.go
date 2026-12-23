@@ -2,21 +2,19 @@ package discovery
 
 import (
 	"os/exec"
+	"reflect"
 	"strings"
 	"testing"
-	"unsafe"
 )
 
 func TestIPNetRow2Layout(t *testing.T) {
-	var row ipNetRow2
-	for name, got := range map[string][2]uintptr{
-		"interfaceIndex": {unsafe.Offsetof(row.interfaceIndex), 28},
-		"interfaceLUID":  {unsafe.Offsetof(row.interfaceLUID), 32},
-		"state":          {unsafe.Offsetof(row.state), 76},
-		"size":           {unsafe.Sizeof(row), 88},
-	} {
-		if got[0] != got[1] {
-			t.Errorf("%s = %d, want %d", name, got[0], got[1])
+	row := reflect.TypeOf(ipNetRow2{})
+	if row.Size() != 88 {
+		t.Errorf("size = %d, want 88", row.Size())
+	}
+	for name, want := range map[string]uintptr{"interfaceIndex": 28, "interfaceLUID": 32, "state": 76} {
+		if field, _ := row.FieldByName(name); field.Offset != want {
+			t.Errorf("offset of %s = %d, want %d", name, field.Offset, want)
 		}
 	}
 }
