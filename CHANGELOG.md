@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- CI: jobs run with the minimum token permissions, tools are pinned to exact versions, and unformatted code or a drop below the minimum test coverage fails the build.
+- Releases: a tag is refused when it is not SemVer, is not on `main`, or has no changelog section.
+- CI: pull requests report Go API changes since the last release, and CodeQL analyzes the code.
+
+### Removed
+- CI: the weekly job that deleted branches by name, which also deleted the branches of open pull requests.
+
 ## [0.7.0] - 2026-07-30
 
 ### Added

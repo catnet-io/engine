@@ -146,7 +146,7 @@ result := fingerprint.FingerprintWithConfig(ctx, ip, mac, ttl, ports, timeoutMs,
 - Linting via `golangci-lint` (see `.golangci.yml`)
 - Vulnerability scanning with `govulncheck`
 - Dependency updates via Dependabot
-- GPG-signed automated merges from `develop` → `main`
+- Signed commits, and reviewed pull requests from `develop` → `main`
 - Security reporting guidance in [`SECURITY.md`](SECURITY.md)
 - Full DevSecOps guidance in [`docs/devsecops.md`](docs/devsecops.md)
 
