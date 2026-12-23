@@ -9,8 +9,10 @@ import (
 	"github.com/catnet-io/engine/pkg/coreerr"
 )
 
+var errIPv6 = fmt.Errorf("%w: IPv6 is not supported yet", coreerr.ErrInvalidInput)
+
 // ParseRange parses an input string and returns a slice of matching IP addresses.
-// It supports single IPs, CIDR ranges, dash ranges, and "auto" target auto-detection.
+// It supports single IPv4 addresses, CIDR ranges, dash ranges, and "auto" target auto-detection.
 func ParseRange(input string) ([]string, error) {
 	input = strings.TrimSpace(input)
 	if input == "" {
@@ -28,6 +30,9 @@ func ParseRange(input string) ([]string, error) {
 	parsed := net.ParseIP(input)
 	if parsed == nil {
 		return nil, fmt.Errorf("%w: invalid IP format", coreerr.ErrInvalidInput)
+	}
+	if parsed.To4() == nil {
+		return nil, errIPv6
 	}
 	return []string{parsed.String()}, nil
 }
@@ -95,13 +100,15 @@ func detectLocalRangeCustom(
 	return result, nil
 }
 
-
 func parseCIDR(cidr string) ([]string, error) {
 	ip, ipnet, err := net.ParseCIDR(cidr)
 	if err != nil {
 		return nil, err
 	}
-	// Bolt Optimization: Pre-allocate slice to prevent dynamic resizing overhead.
+	if ip.To4() == nil {
+		return nil, errIPv6
+	}
+	// Pre-allocate the slice to prevent dynamic resizing.
 	ones, bits := ipnet.Mask.Size()
 	if bits-ones > 16 {
 		return nil, fmt.Errorf("range too large (max 65536)")
