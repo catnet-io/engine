@@ -173,4 +173,3 @@ func FuzzParseRange(f *testing.F) {
 		_, _ = ParseRange(input)
 	})
 }
-

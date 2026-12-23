@@ -95,7 +95,6 @@ func detectLocalRangeCustom(
 	return result, nil
 }
 
-
 func parseCIDR(cidr string) ([]string, error) {
 	ip, ipnet, err := net.ParseCIDR(cidr)
 	if err != nil {
