@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Discovery**: `Ping` uses an unprivileged ICMP socket on Linux, macOS and BSD, and runs the `ping` program only when the system does not allow it.
 - CI: jobs run with the minimum token permissions, tools are pinned to exact versions, and unformatted code or a drop below the minimum test coverage fails the build.
 - Releases: a tag is refused when it is not SemVer, is not on `main`, or has no changelog section.
+- Releases: the check of a tag against its API changes no longer fails because the tag exists, and compares with the last final release instead of a candidate.
 - CI: pull requests report Go API changes since the last release, and CodeQL analyzes the code.
 
 ### Fixed

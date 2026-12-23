@@ -50,8 +50,10 @@ jobs:
           fi
           echo "✓ No local replace directives"
 
-      - name: Test release tag check
-        run: ./scripts/verify-release-tag_test.sh
+      - name: Test release checks
+        run: |
+          ./scripts/verify-release-tag_test.sh
+          ./scripts/verify-release-api_test.sh
 
       - name: Check formatting
         run: |
