@@ -2,11 +2,9 @@ package discovery
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"net"
 	"syscall"
-	"time"
 )
 
 // Neighbour states from linux/neighbour.h.
@@ -22,43 +20,23 @@ const (
 	ndaDst   = 1  // NDA_DST attribute
 )
 
-// neighborWait covers the time the kernel takes to verify an old entry:
-// 5 seconds of delay and 3 probes, one per second.
-const neighborWait = 9 * time.Second
-
-// osNeighborReachable reports whether the kernel has confirmed the link-layer
-// address of a host on the local network. Old entries are not trusted, because
-// they can belong to a host that is gone: the kernel verifies them after the
-// traffic that Probe just sent, and this function waits for the outcome.
-func osNeighborReachable(ctx context.Context, ip string) bool {
+// osNeighborStatus reads the kernel neighbour table through netlink.
+func osNeighborStatus(ip string) neighborStatus {
 	dst := net.ParseIP(ip).To4()
 	if dst == nil {
-		return false
+		return neighborUnknown
 	}
-	return waitNeighbor(ctx, func() uint16 {
-		rib, err := syscall.NetlinkRIB(syscall.RTM_GETNEIGH, syscall.AF_INET)
-		if err != nil {
-			return 0
-		}
-		return neighborState(rib, dst)
-	}, neighborWait, 250*time.Millisecond)
-}
-
-func waitNeighbor(ctx context.Context, state func() uint16, limit, interval time.Duration) bool {
-	deadline := time.Now().Add(limit)
-	for {
-		s := state()
-		if s&nudReachable != 0 {
-			return true
-		}
-		if s&(nudStale|nudDelay|nudProbe) == 0 || time.Now().After(deadline) {
-			return false
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(interval):
-		}
+	rib, err := syscall.NetlinkRIB(syscall.RTM_GETNEIGH, syscall.AF_INET)
+	if err != nil {
+		return neighborUnknown
+	}
+	switch state := neighborState(rib, dst); {
+	case state&nudReachable != 0:
+		return neighborReachable
+	case state&(nudStale|nudDelay|nudProbe) != 0:
+		return neighborUnverified
+	default:
+		return neighborUnknown
 	}
 }
 

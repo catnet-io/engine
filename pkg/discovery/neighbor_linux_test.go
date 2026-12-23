@@ -1,12 +1,10 @@
 package discovery
 
 import (
-	"context"
 	"encoding/binary"
 	"net"
 	"syscall"
 	"testing"
-	"time"
 )
 
 func neighborMessage(ip string, state uint16) []byte {
@@ -30,33 +28,6 @@ func TestNeighborState(t *testing.T) {
 		if got := neighborState(rib, net.ParseIP(ip).To4()); got != want {
 			t.Errorf("neighborState(%s) = %#x, want %#x", ip, got, want)
 		}
-	}
-}
-
-func TestWaitNeighborDoesNotTrustOldEntries(t *testing.T) {
-	const failed = 0x20
-	tests := []struct {
-		name   string
-		states []uint16
-		want   bool
-	}{
-		{"confirmed", []uint16{nudReachable}, true},
-		{"old entry confirmed later", []uint16{nudStale, nudDelay, nudReachable}, true},
-		{"old entry of a host that is gone", []uint16{nudDelay, nudProbe, failed}, false},
-		{"unknown host", []uint16{0}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			i := 0
-			state := func() uint16 {
-				s := tt.states[min(i, len(tt.states)-1)]
-				i++
-				return s
-			}
-			if got := waitNeighbor(context.Background(), state, time.Second, time.Millisecond); got != tt.want {
-				t.Errorf("waitNeighbor() = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 
