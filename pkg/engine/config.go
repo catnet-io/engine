@@ -65,4 +65,3 @@ func (c *ScanConfig) Sanitize() {
 		c.PingTimeoutMs = 1000
 	}
 }
-
