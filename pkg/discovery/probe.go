@@ -30,8 +30,10 @@ const wsaeConnRefused = syscall.Errno(10061)
 // It sends an ICMP echo request and, if there is no quick answer, tries TCP
 // connections to common ports: both an accepted and a refused connection prove
 // that the host is up. If those fail too, a host on the local network counts as
-// up when the system has just confirmed its link-layer address. That last check
-// is available on Linux and Windows.
+// up when the system has just confirmed its link-layer address, unless other IPs
+// share it, which means that a router answers for them (proxy ARP). The first
+// address behind such a router can still count as up. That last check is available
+// on Linux and Windows.
 func Probe(ctx context.Context, ip string, timeoutMs int) bool {
 	return probe(ctx, ip, timeoutMs, probePorts, osPing, osNeighborReachable)
 }

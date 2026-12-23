@@ -1,9 +1,8 @@
 package discovery
 
 import (
-	"bytes"
 	"encoding/binary"
-	"net"
+	"net/netip"
 	"syscall"
 )
 
@@ -16,21 +15,58 @@ const (
 )
 
 const (
-	ndMsgLen = 12 // sizeof(struct ndmsg)
-	ndaDst   = 1  // NDA_DST attribute
+	ndMsgLen  = 12 // sizeof(struct ndmsg)
+	ndaDst    = 1  // NDA_DST attribute
+	ndaLLAddr = 2  // NDA_LLADDR attribute
 )
 
-// osNeighborStatus reads the kernel neighbour table through netlink.
-func osNeighborStatus(ip string) neighborStatus {
-	dst := net.ParseIP(ip).To4()
-	if dst == nil {
-		return neighborUnknown
-	}
+// osNeighbors reads the kernel neighbour table through netlink.
+func osNeighbors() []neighborEntry {
 	rib, err := syscall.NetlinkRIB(syscall.RTM_GETNEIGH, syscall.AF_INET)
 	if err != nil {
-		return neighborUnknown
+		return nil
 	}
-	switch state := neighborState(rib, dst); {
+	return parseNeighbors(rib)
+}
+
+// parseNeighbors reads a netlink neighbour dump.
+func parseNeighbors(rib []byte) []neighborEntry {
+	msgs, err := syscall.ParseNetlinkMessage(rib)
+	if err != nil {
+		return nil
+	}
+	var entries []neighborEntry
+	for _, m := range msgs {
+		if m.Header.Type != syscall.RTM_NEWNEIGH || len(m.Data) < ndMsgLen {
+			continue
+		}
+		entry := neighborEntry{
+			iface:  binary.NativeEndian.Uint32(m.Data[4:]),
+			status: statusOfState(binary.NativeEndian.Uint16(m.Data[8:])),
+		}
+		for attrs := m.Data[ndMsgLen:]; len(attrs) >= syscall.SizeofRtAttr; {
+			size := int(binary.NativeEndian.Uint16(attrs))
+			if size < syscall.SizeofRtAttr || size > len(attrs) {
+				break
+			}
+			value := attrs[syscall.SizeofRtAttr:size]
+			switch binary.NativeEndian.Uint16(attrs[2:]) {
+			case ndaDst:
+				entry.ip, _ = netip.AddrFromSlice(value)
+			case ndaLLAddr:
+				entry.mac = string(value)
+			}
+			attrs = attrs[min((size+3)&^3, len(attrs)):]
+		}
+		if entry.ip.Is4() {
+			entries = append(entries, entry)
+		}
+	}
+	return entries
+}
+
+func statusOfState(state uint16) neighborStatus {
+	switch {
 	case state&nudReachable != 0:
 		return neighborReachable
 	case state&(nudStale|nudDelay|nudProbe) != 0:
@@ -38,30 +74,4 @@ func osNeighborStatus(ip string) neighborStatus {
 	default:
 		return neighborUnknown
 	}
-}
-
-// neighborState returns the state of dst in a netlink neighbour dump, or 0.
-func neighborState(rib []byte, dst net.IP) uint16 {
-	msgs, err := syscall.ParseNetlinkMessage(rib)
-	if err != nil {
-		return 0
-	}
-	for _, m := range msgs {
-		if m.Header.Type != syscall.RTM_NEWNEIGH || len(m.Data) < ndMsgLen {
-			continue
-		}
-		state := binary.NativeEndian.Uint16(m.Data[8:])
-		for attrs := m.Data[ndMsgLen:]; len(attrs) >= syscall.SizeofRtAttr; {
-			size := int(binary.NativeEndian.Uint16(attrs))
-			if size < syscall.SizeofRtAttr || size > len(attrs) {
-				break
-			}
-			if binary.NativeEndian.Uint16(attrs[2:]) == ndaDst &&
-				bytes.Equal(attrs[syscall.SizeofRtAttr:size], dst) {
-				return state
-			}
-			attrs = attrs[min((size+3)&^3, len(attrs)):]
-		}
-	}
-	return 0
 }
