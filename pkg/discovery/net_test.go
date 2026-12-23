@@ -74,6 +74,23 @@ func TestReverseDNSCancellation(t *testing.T) {
 	}
 }
 
+func TestReverseDNSLimitsUninterruptibleLookup(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+	lookup := func(context.Context, string) ([]string, error) {
+		<-release
+		return []string{"late.example."}, nil
+	}
+
+	start := time.Now()
+	if got := reverseDNS(context.Background(), "192.0.2.1", 20*time.Millisecond, lookup); got != "" {
+		t.Errorf("reverseDNS() = %q, want an empty string", got)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("reverseDNS() took %v, want about 20ms", elapsed)
+	}
+}
+
 func TestGetMACCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -110,9 +127,11 @@ func TestPingCancellationActive(t *testing.T) {
 		cancel()
 	}()
 
-	res := Ping(ctx, "192.0.2.1", 2000)
-	if res {
-		t.Errorf("Ping() with actively cancelled context should return false, got: %v", res)
+	// The result is not checked: some networks answer for test addresses.
+	start := time.Now()
+	Ping(ctx, "192.0.2.1", 10000)
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("Ping() ignored the cancellation and took %v", elapsed)
 	}
 
 	for i := 0; i < 10; i++ {

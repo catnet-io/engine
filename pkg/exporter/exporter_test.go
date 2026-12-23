@@ -1,6 +1,8 @@
 package exporter
 
 import (
+	"encoding/xml"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -52,6 +54,25 @@ func TestExportXML(t *testing.T) {
 	}
 	if !strings.Contains(strOut, "<status>Alive</status>") {
 		t.Errorf("Expected Alive status in XML output")
+	}
+}
+
+func TestExportXMLIncludesOpenPorts(t *testing.T) {
+	report := results.NewScanReport()
+	report.Devices = []results.DeviceInfo{{IP: "192.168.1.10", IsAlive: true, OpenPorts: []int{22, 80}}}
+
+	out, err := ExportXML(report)
+	if err != nil {
+		t.Fatalf("ExportXML failed: %v", err)
+	}
+	var got struct {
+		Ports []int `xml:"device>openPorts>port"`
+	}
+	if err := xml.Unmarshal(out, &got); err != nil {
+		t.Fatalf("invalid XML: %v", err)
+	}
+	if !slices.Equal(got.Ports, []int{22, 80}) {
+		t.Errorf("ports in XML = %v, want [22 80]", got.Ports)
 	}
 }
 

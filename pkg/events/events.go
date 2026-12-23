@@ -9,6 +9,7 @@ const (
 	HostDiscovered EventType = "host_discovered"
 	ScanProgress   EventType = "scan_progress"
 	ScanCompleted  EventType = "scan_completed"
+	ScanWarning    EventType = "scan_warning"
 )
 
 type Event struct {
@@ -22,4 +23,9 @@ type HostDiscoveredData struct {
 
 type ProgressData struct {
 	Ratio float64
+}
+
+// WarningData describes a problem that did not stop the scan.
+type WarningData struct {
+	Message string
 }

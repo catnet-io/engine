@@ -34,6 +34,7 @@ func ExportXML(report *results.ScanReport) ([]byte, error) {
 		DeviceType string `xml:"deviceType,omitempty"`
 		AssetClass string `xml:"assetClass,omitempty"`
 		Vendor     string `xml:"vendor,omitempty"`
+		OpenPorts  []int  `xml:"openPorts>port"`
 	}
 	type XMLResults struct {
 		XMLName xml.Name    `xml:"results"`
@@ -48,6 +49,7 @@ func ExportXML(report *results.ScanReport) ([]byte, error) {
 		res.Devices = append(res.Devices, XMLDevice{
 			IP: d.IP, Hostname: d.Hostname, MAC: d.MAC, Status: status,
 			OS: d.OS, DeviceType: d.DeviceType, AssetClass: d.AssetClass, Vendor: d.Vendor,
+			OpenPorts: d.OpenPorts,
 		})
 	}
 	out, err := xml.MarshalIndent(res, "", "\t")

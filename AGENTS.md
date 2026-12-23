@@ -127,8 +127,6 @@ Breaking changes must start with `**BREAKING CHANGE**:`.
 4. Deprecate `pkg/engine.StartScan` in godoc (prefer `pkg/scan.Engine.ScanStream`)
 5. Remove `pkg/store` and `pkg/diff` (coordinate with `catnet-io/app` Sprint 3)
 
-See `docs/milestones/milestone5_plan.md` for full specification.
-
 ---
 
 ## API stability contracts

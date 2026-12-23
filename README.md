@@ -27,7 +27,7 @@ Shared Go scanning engine for the CatNet ecosystem. Pure Go library — no binar
 | `pkg/events` | `Event`, `EventType`, `HostDiscoveredData`, `ProgressData` | Async event types for the channel API. String-based `EventType` for safe serialization. | Stable |
 | `pkg/profile` | `ScanProfile`, `DefaultProfile`, `Sanitize` | Scan configuration for the channel API. | Stable |
 | `pkg/results` | `DeviceInfo`, `ScanReport`, `HostResult` | Core domain types used across the ecosystem. | Stable |
-| `pkg/discovery` | `Ping`, `ReverseDNS`, `GetMAC` | Host liveness and resolution primitives. | Stable |
+| `pkg/discovery` | `Probe`, `Ping`, `ReverseDNS`, `GetMAC` | Host liveness and resolution primitives. | Stable |
 | `pkg/ports` | `ScanPorts` | TCP port scanner. Returns `<-chan int`. | Stable |
 | `pkg/targets` | `ParseRange` | IP range parsing — CIDR and dash range. | Stable |
 | `pkg/fingerprint` | `Fingerprint`, `FingerprintWithConfig`, `GrabBanners`, `VendorFromMAC` | Heuristic OS/device/vendor detection via TTL, banner, OUI, and RDP probe. | Stable · Experimental results |
@@ -146,7 +146,7 @@ result := fingerprint.FingerprintWithConfig(ctx, ip, mac, ttl, ports, timeoutMs,
 - Linting via `golangci-lint` (see `.golangci.yml`)
 - Vulnerability scanning with `govulncheck`
 - Dependency updates via Dependabot
-- GPG-signed automated merges from `develop` → `main`
+- Signed commits, and reviewed pull requests from `develop` → `main`
 - Security reporting guidance in [`SECURITY.md`](SECURITY.md)
 - Full DevSecOps guidance in [`docs/devsecops.md`](docs/devsecops.md)
 

@@ -84,10 +84,10 @@ func grabBannerFromPort(ctx context.Context, ip string, port int, timeout time.D
 		// RDP Connection Request (TPKT + X.224 Connection Request)
 		rdpReq := []byte{
 			0x03, 0x00, 0x00, 0x13, // TPKT Header (version 3, length 19)
-			0x0e,                   // X.224 Length (14 bytes following)
-			0xe0,                   // X.224 Connection Request PDTU
-			0x00, 0x00,             // DST Reference
-			0x00, 0x00,             // SRC Reference
+			0x0e,       // X.224 Length (14 bytes following)
+			0xe0,       // X.224 Connection Request PDTU
+			0x00, 0x00, // DST Reference
+			0x00, 0x00, // SRC Reference
 			0x00,                   // Class & options
 			0x01, 0x00, 0x08, 0x00, // RDP Neg Req: Type (0x01), Length (8)
 			0x03, 0x00, 0x00, 0x00, // Protocols (0x03 = SSL + RDP)
