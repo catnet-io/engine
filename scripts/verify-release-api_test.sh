@@ -44,6 +44,8 @@ func internal() {}"
 check pass v0.1.1 # no API change
 release v0.1.2 "$AB"
 check fail v0.1.2 # new function in a patch
+check pass HEAD   # only reports, even for the same change
+grep -q '^- B: added' out.log
 git tag -d v0.1.2 >/dev/null
 release v0.2.0-rc.1 "$AB"
 check pass v0.2.0-rc.1

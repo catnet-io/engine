@@ -14,8 +14,6 @@ jobs:
   api:
     name: API compatibility
     runs-on: ubuntu-latest
-    env:
-      GORELEASE: golang.org/x/exp/cmd/gorelease@v0.0.0-20261221221335-b60be12c2001
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,9 +29,8 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           # Informative: incompatible changes are allowed before 1.0 in a minor release.
-          # The report stays outside the checkout: gorelease refuses a modified tree.
           set -o pipefail
-          go run "$GORELEASE" | tee "$RUNNER_TEMP/report.txt"
+          ./scripts/verify-release-api.sh HEAD | tee "$RUNNER_TEMP/report.txt"
           { echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify release tag

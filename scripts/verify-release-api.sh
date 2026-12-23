@@ -2,10 +2,11 @@
 # Refuses a release tag whose number is too small for its Go API changes since
 # the last final release: a patch cannot change the API, and from 1.0 on an
 # incompatible change needs a new major version.
-# Usage: ./scripts/verify-release-api.sh vX.Y.Z[-prerelease]
+# With HEAD instead of a tag, it only reports the changes.
+# Usage: ./scripts/verify-release-api.sh vX.Y.Z[-prerelease]|HEAD
 set -euo pipefail
 
-TAG="${1:?usage: $0 vX.Y.Z[-prerelease]}"
+TAG="${1:?usage: $0 vX.Y.Z[-prerelease]|HEAD}"
 APIDIFF="${APIDIFF:-golang.org/x/exp/cmd/apidiff@v0.0.0-20261221221335-b60be12c2001}"
 
 fail() {
@@ -33,6 +34,8 @@ MODULE="$(cd "$WORK/new" && go list -m)"
 REPORT="$(go run "$APIDIFF" -m "$WORK/old.api" "$WORK/new.api")"
 echo "API changes from $BASE to $TAG:"
 echo "${REPORT:-none}"
+
+[[ "$TAG" != HEAD ]] || exit 0
 
 IFS=. read -r MAJOR MINOR PATCH <<<"${TAG#v}"
 PATCH="${PATCH%%-*}"
