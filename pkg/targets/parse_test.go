@@ -39,6 +39,14 @@ func TestParseRange(t *testing.T) {
 	}
 }
 
+func TestParseRangeRejectsIPv6(t *testing.T) {
+	for _, input := range []string{"::1", "fe80::1", "2001:db8::/120"} {
+		if ips, err := ParseRange(input); !errors.Is(err, coreerr.ErrInvalidInput) {
+			t.Errorf("ParseRange(%q) = %v, %v; want ErrInvalidInput", input, ips, err)
+		}
+	}
+}
+
 func TestParseRangeAuto(t *testing.T) {
 	for _, input := range []string{"auto", "AUTO", " Auto "} {
 		t.Run(input, func(t *testing.T) {

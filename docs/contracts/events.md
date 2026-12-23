@@ -27,7 +27,7 @@ type ScanEvent struct {
 | `EventLifecycleStart` | Fired once when `StartScan` is invoked. | `Message` |
 | `EventLifecycleComplete` | Fired once when `StartScan` completes successfully. | `Message` |
 | `EventLifecycleCancel` | Fired once when the scan is cancelled or times out. | `Message` |
-| `EventWarning` | Fired when a non-fatal error occurs (e.g. permission issues). | `Message` |
+| `EventWarning` | Fired when a problem does not stop the scan (e.g. a configuration value out of range). `ScanStream` delivers it as `ScanWarning`. | `Message` |
 | `EventProgress` | Fired periodically to indicate scan progress. | `Progress` (0.0 to 1.0) |
 | `EventResult` | Fired when a device scan completes (whether alive or dead). | `Device` |
 

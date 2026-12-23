@@ -226,32 +226,42 @@ func itoa(i int) string {
 	return string(buf[pos:])
 }
 
-func TestStartScanDefensiveTimeout(t *testing.T) {
-	ips := []string{"192.0.2.1"}
+// StartScan must not add a time limit that the caller did not ask for.
+func TestStartScanSetsNoDeadline(t *testing.T) {
+	provider := &deadlineRecorder{}
 	cfg := DefaultConfig()
-	cfg.PingTimeoutMs = 100
-	cfg.PortTimeoutMs = 200
-	// 25 ports with concurrency of 10 means 3 batches.
-	// 3 batches * 200ms = 600ms for ports.
-	// 100ms ping + 600ms ports = 700ms max per host.
-	// 1 host / 1 thread = 700ms total + 1 min buffer.
-	cfg.DefaultPorts = make([]int, 25)
-	cfg.MaxThreads = 1
+	cfg.DefaultPorts = nil
+	cfg.PingTimeoutMs = 4000
+	cfg.FingerprintProvider = provider
 
-	start := time.Now()
-	// Pass context without deadline so defensivo timeout applies
-	_, err := StartScan(context.Background(), ips, cfg, nil)
-	duration := time.Since(start)
-
-	if err != nil {
+	if _, err := StartScan(context.Background(), []string{"127.0.0.1"}, cfg, nil); err != nil {
 		t.Fatalf("StartScan failed: %v", err)
 	}
+	if !provider.called {
+		t.Fatal("fingerprint provider was not called")
+	}
+	if provider.hasDeadline {
+		t.Error("the scan context has a deadline that the caller did not set")
+	}
+}
 
-	// The actual scan will finish almost instantly since 192.0.2.1 doesn't respond and times out.
-	// Wait, the defensive timeout calculation shouldn't affect the normal execution time.
-	// But we just want to ensure it doesn't crash or create an incorrectly small timeout that fails the scan immediately.
-	if duration > 5*time.Second {
-		t.Errorf("Scan took too long, might be stuck")
+type deadlineRecorder struct{ called, hasDeadline bool }
+
+func (d *deadlineRecorder) Fingerprint(ctx context.Context, _, _ string, _ int, _ []int, _ int) FingerprintData {
+	d.called = true
+	_, d.hasDeadline = ctx.Deadline()
+	return FingerprintData{}
+}
+
+func TestTimeoutReturnsPartialReport(t *testing.T) {
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	report, err := StartScan(ctx, []string{"127.0.0.1"}, DefaultConfig(), nil)
+	if !errors.Is(err, coreerr.ErrTimeout) {
+		t.Errorf("err = %v, want ErrTimeout", err)
+	}
+	if report == nil || report.Total != 1 {
+		t.Errorf("report = %+v, want the partial report", report)
 	}
 }
 
@@ -314,13 +324,17 @@ func TestNoGoroutineLeakOnPrematureCancel(t *testing.T) {
 		}
 	})
 
-	// Allow goroutines to settle
-	time.Sleep(100 * time.Millisecond)
-	runtime.GC()
+	// Windows system calls that are already running cannot be cancelled and end
+	// at their own timeout, so give goroutines time to end. A leak never ends.
+	const tolerance = 2 // test harness goroutines
+	deadline := time.Now().Add(5 * time.Second)
+	for runtime.NumGoroutine()-before > tolerance && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
 
-	after := runtime.NumGoroutine()
-	leak := after - before
-	if leak > 2 { // tolerance for test harness goroutines
-		t.Errorf("goroutine leak detected: %d goroutines created and not cleaned up", leak)
+	if leak := runtime.NumGoroutine() - before; leak > tolerance {
+		stacks := make([]byte, 1<<16)
+		stacks = stacks[:runtime.Stack(stacks, true)]
+		t.Errorf("goroutine leak detected: %d goroutines created and not cleaned up\n%s", leak, stacks)
 	}
 }

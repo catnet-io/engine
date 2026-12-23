@@ -26,8 +26,8 @@ func TestSanitizeClampsConcurrency(t *testing.T) {
 func TestSanitizeClampsHighConcurrency(t *testing.T) {
 	p := ScanProfile{Concurrency: 1000, TimeoutMs: 500}
 	p.Sanitize()
-	if p.Concurrency != 16 {
-		t.Errorf("Concurrency should be clamped to 16, got %d", p.Concurrency)
+	if p.Concurrency != 256 {
+		t.Errorf("Concurrency should be clamped to 256, got %d", p.Concurrency)
 	}
 }
 

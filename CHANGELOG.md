@@ -7,10 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Discovery**: `Probe` finds hosts that ignore ping. It combines ICMP, TCP connections to common ports and, on Linux and Windows, the neighbour table ([#168](https://github.com/catnet-io/engine/issues/168)).
+- **Engine**: `ScanConfig.SkipDiscovery` tests the ports of every target without checking first whether the host is up ([#168](https://github.com/catnet-io/engine/issues/168)).
+- **Engine**: `MaxAllowedThreads` constant.
+- **Events**: `ScanWarning` event with `WarningData`, sent for example when a configuration value is out of range ([#170](https://github.com/catnet-io/engine/issues/170)).
+
 ### Changed
+- **Engine**: `StartScan` no longer sets its own time limit. Use a context with a deadline to limit a scan ([#174](https://github.com/catnet-io/engine/issues/174)).
+- **Discovery**: `Ping` uses an unprivileged ICMP socket on Linux, macOS and BSD, and runs the `ping` program only when the system does not allow it.
 - CI: jobs run with the minimum token permissions, tools are pinned to exact versions, and unformatted code or a drop below the minimum test coverage fails the build.
 - Releases: a tag is refused when it is not SemVer, is not on `main`, or has no changelog section.
 - CI: pull requests report Go API changes since the last release, and CodeQL analyzes the code.
+
+### Fixed
+- **Engine**: hosts that ignore ping are no longer reported as dead ([#168](https://github.com/catnet-io/engine/issues/168)).
+- **Discovery**: scans no longer report an empty network when the `ping` program is missing ([#169](https://github.com/catnet-io/engine/issues/169)).
+- **Engine / Profile**: a concurrency above 256 becomes 256 instead of 16 ([#170](https://github.com/catnet-io/engine/issues/170)).
+- **Targets**: IPv6 targets are rejected with a clear error instead of being reported as dead ([#171](https://github.com/catnet-io/engine/issues/171)).
+- **Exporter**: XML exports include open ports ([#172](https://github.com/catnet-io/engine/issues/172)).
+- **Discovery**: MAC addresses that macOS prints without leading zeros are no longer dropped ([#173](https://github.com/catnet-io/engine/issues/173)).
+- **Discovery**: a reverse DNS query takes at most 2 seconds.
 
 ### Removed
 - CI: the weekly job that deleted branches by name, which also deleted the branches of open pull requests.

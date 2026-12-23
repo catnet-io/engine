@@ -78,43 +78,46 @@ func TestEngineStop(t *testing.T) {
 }
 
 func TestEngineRejectsParallelScan(t *testing.T) {
-	ips := []string{"192.0.2.1", "192.0.2.2"}
 	cfg := profile.DefaultProfile()
-	cfg.TimeoutMs = 200
-	cfg.Concurrency = 1
-
+	cfg.DefaultPorts = nil
 	engine := NewEngine()
-	ch1 := make(chan events.Event, 64)
+
+	// The first scan cannot finish while nobody reads its unbuffered channel.
+	ch1 := make(chan events.Event)
+	firstErr := make(chan error, 1)
+	go func() {
+		firstErr <- engine.ScanStream(context.Background(), []string{"127.0.0.1"}, cfg, ch1)
+		close(ch1)
+	}()
+	<-ch1
+
 	ch2 := make(chan events.Event, 64)
-
-	go func() {
-		for range ch1 {
-		}
-	}()
-	go func() {
-		for range ch2 {
-		}
-	}()
-
-	var firstErr, secondErr error
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		firstErr = engine.ScanStream(context.Background(), ips, cfg, ch1)
-	}()
-
-	time.Sleep(10 * time.Millisecond)
-	secondErr = engine.ScanStream(context.Background(), ips, cfg, ch2)
-
-	wg.Wait()
-	close(ch1)
-	close(ch2)
-
-	if secondErr == nil {
+	if err := engine.ScanStream(context.Background(), []string{"127.0.0.1"}, cfg, ch2); err == nil {
 		t.Error("expected error on parallel ScanStream call, got nil")
 	}
-	if firstErr != nil {
-		t.Errorf("first ScanStream failed unexpectedly: %v", firstErr)
+
+	for range ch1 {
+	}
+	if err := <-firstErr; err != nil {
+		t.Errorf("first ScanStream failed unexpectedly: %v", err)
+	}
+}
+
+func TestWarningsReachTheChannel(t *testing.T) {
+	cfg := profile.DefaultProfile()
+	cfg.Concurrency = 1000
+	ch := make(chan events.Event, 64)
+	if err := NewEngine().ScanStream(context.Background(), nil, cfg, ch); err != nil {
+		t.Fatalf("ScanStream failed: %v", err)
+	}
+	close(ch)
+	found := false
+	for ev := range ch {
+		if data, ok := ev.Data.(events.WarningData); ok && ev.Type == events.ScanWarning && data.Message != "" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("expected a ScanWarning event for the adjusted concurrency")
 	}
 }

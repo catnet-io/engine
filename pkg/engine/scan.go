@@ -64,9 +64,12 @@ func (d *asyncDispatcher) close() {
 // Deprecated: StartScan is the synchronous, callback-based scan API.
 // For new consumers, prefer pkg/scan.Engine.ScanStream, which provides
 // an asynchronous, channel-based interface that decouples scan workers
-// from event consumers. StartScan remains supported for CLI and scripting use cases.
+// from event consumers. StartScan sets no time limit of its own: use a context
+// with a deadline to limit the scan. On timeout or cancellation it returns the
+// partial report together with the error. StartScan remains supported for CLI and scripting use cases.
 func StartScan(ctx context.Context, ips []string, cfg ScanConfig, onEvent EventCallback) (*results.ScanReport, error) {
 	// Defensively enforce safe limits regardless of consumer input
+	requested := cfg
 	cfg.Sanitize()
 
 	var dispatch *asyncDispatcher
@@ -90,6 +93,9 @@ func StartScan(ctx context.Context, ips []string, cfg ScanConfig, onEvent EventC
 		Type:    EventLifecycleStart,
 		Message: "Scan started",
 	})
+	for _, msg := range requested.adjustments(cfg) {
+		emit(ScanEvent{Type: EventWarning, Message: msg})
+	}
 
 	if total == 0 {
 		report.EndTime = time.Now()
@@ -98,33 +104,6 @@ func StartScan(ctx context.Context, ips []string, cfg ScanConfig, onEvent EventC
 			Message: "Scan completed (empty)",
 		})
 		return report, nil
-	}
-
-	threads := cfg.MaxThreads
-	if threads <= 0 {
-		threads = 16
-	}
-	const maxAllowedThreads = 256
-	if threads > maxAllowedThreads {
-		threads = maxAllowedThreads
-	}
-	if _, ok := ctx.Deadline(); !ok {
-		// Calculate defensive timeout:
-		// Assuming concurrent port scan with ports.ScanConcurrency workers
-		maxTimePerHost := time.Duration(cfg.PingTimeoutMs) * time.Millisecond
-		if len(cfg.DefaultPorts) > 0 {
-			portBatches := (len(cfg.DefaultPorts) + ports.ScanConcurrency - 1) / ports.ScanConcurrency
-			maxTimePerHost += time.Duration(portBatches) * time.Duration(cfg.PortTimeoutMs) * time.Millisecond
-		}
-		maxDuration := time.Duration(total) * maxTimePerHost / time.Duration(threads)
-		maxDuration += time.Minute // Safety buffer
-		// Absolute fixed limit of 2 hours
-		if maxDuration > 2*time.Hour {
-			maxDuration = 2 * time.Hour
-		}
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, maxDuration)
-		defer cancel()
 	}
 
 	var wg sync.WaitGroup
@@ -136,7 +115,7 @@ func StartScan(ctx context.Context, ips []string, cfg ScanConfig, onEvent EventC
 	// achieving ~3x faster work distribution to threads.
 	var index int32 = -1
 
-	for i := 0; i < threads; i++ {
+	for i := 0; i < cfg.MaxThreads; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -152,17 +131,19 @@ func StartScan(ctx context.Context, ips []string, cfg ScanConfig, onEvent EventC
 				}
 
 				di := results.DeviceInfo{IP: ip}
-				di.IsAlive = discovery.Ping(ctx, ip, cfg.PingTimeoutMs)
+				di.IsAlive = cfg.SkipDiscovery || discovery.Probe(ctx, ip, cfg.PingTimeoutMs)
+				if di.IsAlive && ctx.Err() == nil {
+					for p := range ports.ScanPorts(ctx, di.IP, cfg.DefaultPorts, cfg.PortTimeoutMs) {
+						di.OpenPorts = append(di.OpenPorts, p)
+					}
+					sort.Ints(di.OpenPorts)
+				}
+				if cfg.SkipDiscovery {
+					di.IsAlive = len(di.OpenPorts) > 0
+				}
 				if di.IsAlive && ctx.Err() == nil {
 					di.Hostname = discovery.ReverseDNS(ctx, ip)
 					di.MAC = discovery.GetMAC(ctx, ip)
-
-					portChan := ports.ScanPorts(ctx, di.IP, cfg.DefaultPorts, cfg.PortTimeoutMs)
-					for p := range portChan {
-						di.OpenPorts = append(di.OpenPorts, p)
-					}
-
-					sort.Ints(di.OpenPorts)
 
 					var fp FingerprintData
 					if cfg.FingerprintProvider != nil {
