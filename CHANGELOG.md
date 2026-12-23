@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Engine**: hosts that ignore ping are no longer reported as dead ([#168](https://github.com/catnet-io/engine/issues/168)).
+- **Discovery**: unused addresses are no longer reported as up when a router or a virtual network answers ARP for all of them (proxy ARP).
 - **Discovery**: scans no longer report an empty network when the `ping` program is missing ([#169](https://github.com/catnet-io/engine/issues/169)).
 - **Engine / Profile**: a concurrency above 256 becomes 256 instead of 16 ([#170](https://github.com/catnet-io/engine/issues/170)).
 - **Targets**: IPv6 targets are rejected with a clear error instead of being reported as dead ([#171](https://github.com/catnet-io/engine/issues/171)).
