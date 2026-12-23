@@ -38,16 +38,20 @@ func isEchoReply(packet, payload []byte) bool {
 		bytes.Equal(packet[icmpHeaderLen:], payload)
 }
 
+// icmpChecksum is the ones' complement sum defined in RFC 1071.
 func icmpChecksum(b []byte) uint16 {
-	var sum uint32
-	for i := 0; i+1 < len(b); i += 2 {
-		sum += uint32(b[i])<<8 | uint32(b[i+1])
+	var sum uint16
+	add := func(word uint16) {
+		sum += word
+		if sum < word {
+			sum++ // the carry wraps around
+		}
 	}
-	if len(b)%2 == 1 {
-		sum += uint32(b[len(b)-1]) << 8
+	for ; len(b) >= 2; b = b[2:] {
+		add(binary.BigEndian.Uint16(b))
 	}
-	for sum>>16 != 0 {
-		sum = sum&0xffff + sum>>16
+	if len(b) == 1 {
+		add(uint16(b[0]) << 8)
 	}
-	return ^uint16(sum)
+	return ^sum
 }

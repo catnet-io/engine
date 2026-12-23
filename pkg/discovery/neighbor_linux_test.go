@@ -11,8 +11,9 @@ import (
 
 func neighborMessage(ip string, state uint16) []byte {
 	const attrLen = syscall.SizeofRtAttr + net.IPv4len
-	msg := make([]byte, syscall.SizeofNlMsghdr+ndMsgLen+attrLen)
-	binary.NativeEndian.PutUint32(msg, uint32(len(msg)))
+	const msgLen = syscall.SizeofNlMsghdr + ndMsgLen + attrLen
+	msg := make([]byte, msgLen)
+	binary.NativeEndian.PutUint32(msg, msgLen)
 	binary.NativeEndian.PutUint16(msg[4:], syscall.RTM_NEWNEIGH)
 	body := msg[syscall.SizeofNlMsghdr:]
 	binary.NativeEndian.PutUint16(body[8:], state)
