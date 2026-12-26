@@ -81,6 +81,13 @@ func (e *Engine) ScanStream(ctx context.Context, ips []string, cfg profile.ScanP
 		default:
 			return
 		}
+		// Try to send first: when both cases of the select below are ready, Go
+		// picks one at random, which would lose results after a cancellation.
+		select {
+		case eventChan <- ev:
+			return
+		default:
+		}
 		select {
 		case eventChan <- ev:
 		case <-ctx.Done():
