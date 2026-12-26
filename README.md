@@ -101,7 +101,7 @@ policies.
 - IPv4 only, with up to 65,536 addresses in each network.
 - Up to 256 hosts scanned at the same time.
 - In version 0.7.0, hosts that ignore pings are reported as not alive. The fix is in
-  [0.8.0-rc.2](https://github.com/catnet-io/engine/releases/tag/v0.8.0-rc.2), the release candidate of
+  [0.8.0-rc.3](https://github.com/catnet-io/engine/releases/tag/v0.8.0-rc.3), the release candidate of
   the next version.
 
 ## Fingerprinting

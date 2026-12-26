@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Exporter**: XML exports include open ports ([#172](https://github.com/catnet-io/engine/issues/172)).
 - **Discovery**: MAC addresses that macOS prints without leading zeros are no longer dropped ([#173](https://github.com/catnet-io/engine/issues/173)).
 - **Discovery**: a reverse DNS query takes at most 2 seconds.
+- **Scan**: `ScanStream` no longer loses results that were ready when the scan was cancelled ([#184](https://github.com/catnet-io/engine/issues/184)).
 
 ### Removed
 - CI: the weekly job that deleted branches by name, which also deleted the branches of open pull requests.

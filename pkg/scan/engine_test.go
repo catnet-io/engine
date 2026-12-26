@@ -121,3 +121,44 @@ func TestWarningsReachTheChannel(t *testing.T) {
 		t.Error("expected a ScanWarning event for the adjusted concurrency")
 	}
 }
+
+// A host that was scanned before the cancellation must reach a consumer that
+// has room for it. Each host sends a result and a progress event, so a
+// different number of them means that events were lost.
+func TestScanStreamDeliversEventsOnCancel(t *testing.T) {
+	const runs = 50
+
+	ips := make([]string, 40)
+	for i := range ips {
+		ips[i] = "127.0.0.1"
+	}
+	cfg := profile.DefaultProfile()
+	cfg.TimeoutMs = 200
+	cfg.Concurrency = len(ips)
+	cfg.DefaultPorts = []int{1}
+
+	for run := 0; run < runs; run++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		ch := make(chan events.Event, 4*len(ips))
+		timer := time.AfterFunc(time.Duration(run%20)*time.Millisecond/4, cancel)
+
+		// The error only says whether the scan ended before the cancellation.
+		_ = NewEngine().ScanStream(ctx, ips, cfg, ch)
+		timer.Stop()
+		cancel()
+		close(ch)
+
+		var hosts, progress int
+		for ev := range ch {
+			switch ev.Type {
+			case events.HostDiscovered:
+				hosts++
+			case events.ScanProgress:
+				progress++
+			}
+		}
+		if hosts != progress {
+			t.Fatalf("run %d: events lost on cancellation: %d results, %d progress events", run, hosts, progress)
+		}
+	}
+}
